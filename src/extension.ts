@@ -7,9 +7,8 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as os from 'os';
-import { ServerOptions, LanguageClient, LanguageClientOptions } from 'vscode-languageclient/lib/node/main'
-import type { DocumentSelector } from 'vscode-languageserver-protocol'
-import { Trace } from 'vscode-jsonrpc';
+import { ServerOptions, LanguageClient, LanguageClientOptions } from 'vscode-languageclient/node';
+import type { DocumentSelector } from 'vscode-languageclient/node';
 import { log } from 'console';
 import { execFileSync } from 'child_process';
 
@@ -144,7 +143,7 @@ export function activate(context: vscode.ExtensionContext) {
 			},
 			async provideCodeLenses(document, token, next) {
 				const ret = await next(document, token);
-				ret?.map(lens => mapLensFromLspToVscode(lens));
+				ret?.forEach(lens => mapLensFromLspToVscode(lens));
 				return ret;
 			},
 			async resolveCodeLens(codeLens, token, next) {
@@ -156,8 +155,10 @@ export function activate(context: vscode.ExtensionContext) {
 
 	// Create the language client and start the client.
 	client = new LanguageClient('daedalusLanguageServer', 'Daedalus Language Server', serverOptions, clientOptions);
-	client.setTrace(Trace.Verbose);
-	client.start();
+	client.start().catch(err => {
+		log(`Failed to start Daedalus Language Server: ${err}`);
+		vscode.window.showErrorMessage(`Failed to start Daedalus Language Server: ${err instanceof Error ? err.message : err}`);
+	});
 
 	context.subscriptions.push(
 		client,
@@ -168,9 +169,11 @@ export function activate(context: vscode.ExtensionContext) {
 
 	// Update file encoding and add listen for changes
 	updateFileEncoding();
-	vscode.workspace.onDidChangeConfiguration(event => {
-		if (event.affectsConfiguration('daedalusLanguageServer.fileEncoding')) {
-			updateFileEncoding();
-		}
-	});
+	context.subscriptions.push(
+		vscode.workspace.onDidChangeConfiguration(event => {
+			if (event.affectsConfiguration('daedalusLanguageServer.fileEncoding')) {
+				updateFileEncoding();
+			}
+		}),
+	);
 }

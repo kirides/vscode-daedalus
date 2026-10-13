@@ -1,4 +1,5 @@
 *.7z
+.gitignore
 *.vsix
 **/*.ts
 **/tsconfig.json
